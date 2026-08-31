@@ -106,10 +106,16 @@ h1{margin:0; font-size:clamp(34px,5.5vw,54px)}
 .card.fr .big{color:var(--lime-deep)}
 .card.mf .big{color:var(--slate)}
 .biglab{font-size:11px; letter-spacing:.14em; text-transform:uppercase; font-weight:700; color:var(--ink-3); margin-top:2px}
-.rows{margin-top:18px; display:flex; flex-direction:column; gap:0}
+.foot{font-size:11.5px; color:var(--ink-3); margin-top:9px; line-height:1.5; max-width:44ch}
+.foot b{color:var(--ink-2); font-weight:700}
+.rows{margin-top:16px; display:flex; flex-direction:column; gap:0}
 .row{display:flex; justify-content:space-between; align-items:baseline; gap:14px; padding:9px 0; border-top:1px solid var(--line-soft); font-size:13.5px}
 .row span{color:var(--ink-2)}
 .row b{font-weight:700; font-variant-numeric:tabular-nums}
+.row.key{border-top:1px solid var(--line); margin-top:2px; font-size:14.5px}
+.row.key span{color:var(--ink); font-weight:600}
+.card.fr .row.key b{color:var(--lime-deep)}
+.card.mf .row.key b{color:var(--slate)}
 
 /* verdict */
 .verdict{
@@ -168,7 +174,7 @@ button,input{font-family:inherit}
 <header>
   <span class="internal">Internal tool &middot; not the franchisee brochure</span>
   <h1 class="disp">What this actually earns you, after tax</h1>
-  <p class="sub">The brochure quotes a pre-tax IRR. Your real return depends on your tax bracket. Put your income in and compare the TOP franchise against the same &#8377;15 lakh in an equity mutual fund, both after tax.</p>
+  <p class="sub">The brochure quotes a pre-tax IRR. Your real return depends on your tax bracket. Put your income in and compare the TOP franchise against the same &#8377;15 lakh in an equity mutual fund, both after tax, and both measured the same way: what each is worth at the end of year five.</p>
 </header>
 
 <div class="controls">
@@ -198,24 +204,28 @@ button,input{font-family:inherit}
     <h2>TOP franchise</h2>
     <div class="who">&#8377;15,00,000 &middot; 5 years &middot; monthly payouts</div>
     <p class="big disp" id="frIrr">&mdash;</p>
-    <div class="biglab">Post-tax IRR</div>
+    <div class="biglab">Post-tax return, payouts reinvested</div>
+    <div class="foot">IRR on the monthly cash flows: <b id="frRawIrr"></b>. Higher, but it is not
+      comparable to a fund CAGR, so it is not the number used above.</div>
     <div class="rows">
       <div class="row"><span>Payouts over 5 years</span><b id="frGross"></b></div>
       <div class="row"><span>Less income tax</span><b id="frTax"></b></div>
       <div class="row"><span>Plus buyback + deposit</span><b id="frExit"></b></div>
-      <div class="row"><span>Total in your hand</span><b id="frNet"></b></div>
+      <div class="row"><span>Cash you actually collect</span><b id="frNet"></b></div>
+      <div class="row key"><span>Worth at year 5, reinvested</span><b id="frTerm"></b></div>
     </div>
   </div>
   <div class="card mf">
     <h2>Equity mutual fund</h2>
     <div class="who">&#8377;15,00,000 &middot; 5 years &middot; lump sum, held</div>
     <p class="big disp" id="mfIrr">&mdash;</p>
-    <div class="biglab">Post-tax CAGR</div>
+    <div class="biglab">Post-tax return</div>
+    <div class="foot">Nothing to reinvest along the way. The whole gain arrives once, at exit.</div>
     <div class="rows">
       <div class="row"><span>Corpus at year 5</span><b id="mfCorp"></b></div>
       <div class="row"><span>Less LTCG at 12.5%</span><b id="mfTax"></b></div>
-      <div class="row"><span>Plus nothing until exit</span><b>&#8377;0</b></div>
-      <div class="row"><span>Total in your hand</span><b id="mfNet"></b></div>
+      <div class="row"><span>Cash you actually collect</span><b id="mfNet2"></b></div>
+      <div class="row key"><span>Worth at year 5</span><b id="mfNet"></b></div>
     </div>
   </div>
 </div>
@@ -247,7 +257,8 @@ button,input{font-family:inherit}
       <li>Franchise: payouts per the agreement formula (&#8377;15,000 floor, 8% of sales to &#8377;6L plus 4% of the &#8377;6L&ndash;8L slice, capped at &#8377;50,000), first three months nil unless sales cross &#8377;4L. Exit at month 60 adds the &#8377;2,00,000 buyback floor and the &#8377;1,25,000 deposit, both untaxed.</li>
       <li>Depreciation assumes a full year in year one. If the kitchen goes live after September, only half is allowed that year and the IRR drops roughly 0.3 points.</li>
       <li>Mutual fund: lump sum held five years, long-term capital gains at 12.5% on gains above the &#8377;1.25 lakh exemption. No SIP, no churn, no exit load.</li>
-      <li>IRR counts the timing of monthly cash; CAGR is a single point-to-point return. The franchise pays out monthly, which is worth something the CAGR figure cannot show.</li>
+      <li>Both sides are compared on what they are worth at year five, so the numbers are like for like. The kitchen pays monthly, so those payouts are assumed to go into the same fund at 12%; units bought in the last twelve months are taxed short-term at 20%, the rest long-term at 12.5%. If you spend the payouts instead of reinvesting them, the right number to look at is the raw cash you collect, which is the row above it.</li>
+      <li>The IRR shown in small print is higher because IRR credits every early rupee at the IRR itself. That is circular, and it is not comparable to a fund CAGR, so the headline does not use it.</li>
       <li>Illustration only, not tax advice. Confirm with your CA before deciding.</li>
     </ul>
   </div>
@@ -257,6 +268,7 @@ button,input{font-family:inherit}
 <script>
 var RAMP=[0.10,0.22,0.32,0.45,0.55,0.60,0.68,0.75,0.82,0.88,0.94,1.00];
 var INVEST=1500000, EXIT=325000, MF_RATE=0.12;
+var R_M=Math.pow(1+MF_RATE,1/12)-1;   /* monthly rate for reinvesting the payouts */
 
 function payout(rev,m){
   if(rev>400000) return Math.min(50000, 0.08*Math.min(rev,600000)+0.04*Math.max(0,Math.min(rev,800000)-600000));
@@ -313,13 +325,30 @@ function model(base, mat){
   var taxes=[];
   for(y=0;y<5;y++) taxes.push(Math.max(0, taxNew(base+Math.max(0,yr[y]-dep[y]))-taxNew(base)));
 
-  var flows=[-INVEST];
-  for(m=0;m<60;m++) flows.push(pay[m]-taxes[Math.floor(m/12)]/12);
+  var net=[];
+  for(m=0;m<60;m++) net.push(pay[m]-taxes[Math.floor(m/12)]/12);
+
+  var flows=[-INVEST].concat(net);
   flows[60]+=EXIT;
+
+  /* Put each month's payout into the same fund, so both sides are measured the
+     same way. Units bought inside the last 12 months are short-term (20%);
+     everything else is long-term (12.5% above the 1.25L exemption). */
+  var fv=0, ltG=0, stG=0;
+  for(m=0;m<60;m++){
+    var held=60-(m+1);
+    var grown=net[m]*Math.pow(1+R_M,held), g=grown-net[m];
+    fv+=grown;
+    if(held>=12) ltG+=g; else stG+=g;
+  }
+  var taxRe=0.125*Math.max(0,ltG-125000)+0.20*stG;
+  var terminal=fv-taxRe+EXIT;
 
   var gross=yr.reduce(add,0), totTax=taxes.reduce(add,0);
   return { yr:yr, dep:dep, taxes:taxes, gross:gross, totTax:totTax,
-           totDep:dep.reduce(add,0), irr:irr(flows), net:gross-totTax+EXIT };
+           totDep:dep.reduce(add,0), irr:irr(flows),
+           cash:gross-totTax+EXIT, terminal:terminal,
+           cagr:Math.pow(terminal/INVEST,0.2)-1 };
 }
 
 /* The fund side does not depend on the investor's income, so it is computed once. */
@@ -341,7 +370,7 @@ function bands(mat){
   var out=SURCHARGE.map(function(s){
     var start=null, end=null, worst=Infinity, worstAt=0;
     for(var i=s.lo;i<=s.hi;i+=10000){
-      var r=model(i,mat).irr;
+      var r=model(i,mat).cagr;
       if(r<MF.cagr){ if(start===null) start=i; end=i;
         if(r<worst){ worst=r; worstAt=i; } }
     }
@@ -359,7 +388,8 @@ function compute(){
   var base=Math.max(0, +document.getElementById('inc').value||0);
   var M=model(base, mature);
   var yr=M.yr, dep=M.dep, taxes=M.taxes;
-  var gross=M.gross, totTax=M.totTax, totDep=M.totDep, fIrr=M.irr, fNet=M.net;
+  var gross=M.gross, totTax=M.totTax, totDep=M.totDep;
+  var fCagr=M.cagr, fCash=M.cash, fTerm=M.terminal;
 
   var rows="";
   for(var y=0;y<5;y++){
@@ -379,14 +409,17 @@ function compute(){
   }).join("");
 
   var mfC=MF.cagr, mfNet=MF.net;
-  document.getElementById('frIrr').textContent=pct(fIrr);
+  document.getElementById('frIrr').textContent=pct(fCagr);
+  document.getElementById('frRawIrr').textContent=pct(M.irr);
   document.getElementById('frGross').textContent=inr(gross);
   document.getElementById('frTax').textContent="\u2212 "+inr(totTax);
   document.getElementById('frExit').textContent="+ "+inr(EXIT);
-  document.getElementById('frNet').textContent=inr(fNet);
+  document.getElementById('frNet').textContent=inr(fCash);
+  document.getElementById('frTerm').textContent=inr(fTerm);
   document.getElementById('mfIrr').textContent=pct(mfC);
   document.getElementById('mfCorp').textContent=inr(MF.corpus);
   document.getElementById('mfTax').textContent="\u2212 "+inr(MF.ltcg);
+  document.getElementById('mfNet2').textContent="\u20B90";
   document.getElementById('mfNet').textContent=inr(mfNet);
 
   var effRate = gross>0 ? totTax/gross : 0;
@@ -396,17 +429,28 @@ function compute(){
   document.getElementById('incHint').textContent=hint;
 
   var v=document.getElementById('verdict'), vt=document.getElementById('vTitle'), vb=document.getElementById('vBody');
-  var diff=(fIrr-mfC)*100, ahead=inr(Math.abs(fNet-mfNet));
-  if(fIrr>=mfC){
+  var diff=(fCagr-mfC)*100, gapTerm=fTerm-mfNet, gapCash=fCash-mfNet;
+
+  /* The kitchen can end ahead on wealth while collecting less raw cash, because
+     its money arrives monthly and can be put back to work. Say so plainly
+     rather than letting the headline imply more cash than the fund. */
+  var cashNote = gapCash<0
+    ? " Note the raw cash is lower: you collect <b>"+inr(fCash)+"</b> from the kitchen against <b>"+
+      inr(mfNet)+"</b> from the fund. It only comes out ahead because the money arrives monthly and goes back to work, so this depends on you actually reinvesting it rather than spending it."
+    : " You also collect <b>"+inr(fCash)+"</b> in raw cash against the fund's <b>"+inr(mfNet)+"</b>, so it is ahead either way.";
+
+  if(fCagr>=mfC){
     v.className="verdict win";
     vt.textContent="Franchise ahead by "+diff.toFixed(1)+" points";
-    vb.innerHTML="After tax the kitchen returns <b>"+pct(fIrr)+"</b> against <b>"+pct(mfC)+
-      "</b> from the fund, and puts <b>"+ahead+" more</b> in your hand over five years. It also pays monthly instead of at the end. The trade is liquidity: the fund can be sold any morning, this cannot.";
+    vb.innerHTML="Reinvest the payouts at the same 12% and the kitchen is worth <b>"+inr(fTerm)+
+      "</b> at year five against <b>"+inr(mfNet)+"</b> from the fund, <b>"+inr(Math.abs(gapTerm))+
+      " more</b>."+cashNote+" The trade is liquidity: the fund can be sold any morning, this cannot.";
   }else{
     v.className="verdict lose";
     vt.textContent="The fund wins here";
-    vb.innerHTML="At your bracket the kitchen returns <b>"+pct(fIrr)+"</b> against <b>"+pct(mfC)+
-      "</b> from the fund, leaving you <b>"+ahead+" short</b> over five years, and it locks your money for five years while the fund does not. On these numbers this franchise is not the right investment for you.";
+    vb.innerHTML="Even with the payouts reinvested at the same 12%, the kitchen is worth <b>"+inr(fTerm)+
+      "</b> at year five against <b>"+inr(mfNet)+"</b> from the fund, <b>"+inr(Math.abs(gapTerm))+
+      " short</b>, and it locks your money for five years while the fund does not. On these numbers this franchise is not the right investment for you.";
   }
 }
 
