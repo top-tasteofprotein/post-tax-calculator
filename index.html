@@ -177,7 +177,7 @@ button,input{font-family:inherit}
 <header>
   <span class="internal">Internal tool &middot; not the franchisee brochure</span>
   <h1 class="disp">What this actually earns you, after tax</h1>
-  <p class="sub">The brochure quotes a pre-tax IRR. Your real return depends on your tax bracket. Put your income in and compare the TOP franchise against the same &#8377;15 lakh in an equity mutual fund, both after tax, and both measured the same way: what each is worth at the end of year five.</p>
+  <p class="sub">The brochure quotes a return before tax. What you keep depends on your tax bracket. Put your income in and compare the TOP franchise against the same &#8377;15 lakh in an equity mutual fund, both after tax, and both measured the same way: what each is worth at the end of year five.</p>
 </header>
 
 <div class="controls">
@@ -217,8 +217,7 @@ button,input{font-family:inherit}
     <div class="who">&#8377;15,00,000 &middot; 5 years &middot; monthly payouts</div>
     <p class="big disp" id="frIrr">&mdash;</p>
     <div class="biglab" id="frLab">Post-tax return</div>
-    <div class="foot">IRR on the monthly cash flows: <b id="frRawIrr"></b>. Higher, but it is not
-      comparable to a fund CAGR, so it is not the number used above.</div>
+    <div class="foot">Paid out monthly from month 4, so the money is in your hands years before exit.</div>
     <div class="rows">
       <div class="row"><span>Payouts over 5 years</span><b id="frGross"></b></div>
       <div class="row"><span>Less income tax</span><b id="frTax"></b></div>
@@ -267,10 +266,9 @@ button,input{font-family:inherit}
     <ul>
       <li>New tax regime, FY 2026&ndash;27 slabs, with Section 87A rebate and surcharge marginal relief applied.</li>
       <li>Franchise: payouts per the agreement formula (&#8377;15,000 floor, 8% of sales to &#8377;6L plus 4% of the &#8377;6L&ndash;8L slice, capped at &#8377;50,000), first three months nil unless sales cross &#8377;4L. Exit at month 60 adds the &#8377;2,00,000 buyback floor and the &#8377;1,25,000 deposit, both untaxed.</li>
-      <li>Depreciation assumes a full year in year one. If the kitchen goes live after September, only half is allowed that year and the IRR drops roughly 0.3 points.</li>
+      <li>Depreciation assumes a full year in year one. If the kitchen goes live after September, only half is allowed that year and the return drops roughly 0.3 points.</li>
       <li>Mutual fund: lump sum held five years, long-term capital gains at 12.5% on gains above the &#8377;1.25 lakh exemption. No SIP, no churn, no exit load.</li>
       <li>Both sides are compared on what they are worth at year five, so the numbers are like for like. The kitchen pays monthly, so those payouts are assumed to go into the same fund at 12%; units bought in the last twelve months are taxed short-term at 20%, the rest long-term at 12.5%. If you spend the payouts instead of reinvesting them, the right number to look at is the raw cash you collect, which is the row above it.</li>
-      <li>The IRR shown in small print is higher because IRR credits every early rupee at the IRR itself. That is circular, and it is not comparable to a fund CAGR, so the headline does not use it.</li>
       <li>Illustration only, not tax advice. Confirm with your CA before deciding.</li>
     </ul>
   </div>
@@ -338,15 +336,6 @@ function taxNew(i){
   for(var k=0;k<th.length;k++) if(i>th[k][0]) tot=Math.min(tot, slab(th[k][0])*(1+th[k][1])+(i-th[k][0]));
   return tot*1.04;
 }
-function irr(f){
-  var lo=-0.9, hi=0.5, r;
-  for(var k=0;k<90;k++){
-    r=(lo+hi)/2; var n=0;
-    for(var i=0;i<f.length;i++) n+=f[i]/Math.pow(1+r,i);
-    if(n>0) lo=r; else hi=r;
-  }
-  return Math.pow(1+r,12)-1;
-}
 function inr(n){
   n=Math.round(n); var s=String(Math.abs(n)), out;
   if(s.length<=3) out=s;
@@ -361,7 +350,7 @@ function add(a,b){ return a+b; }
 
 /* Franchise cash flows and tax for a given other-income base. No DOM, so the
    band scan below can call it a few hundred times. */
-function model(base, mat, md, wantIrr){
+function model(base, mat, md){
   md = md || mode;
   var pay=[], yr=[0,0,0,0,0], m, y;
   for(m=1;m<=60;m++){
@@ -382,10 +371,6 @@ function model(base, mat, md, wantIrr){
             totDep:dep.reduce(add,0),
             cash:gross-totTax+EXIT, terminal:terminal,
             cagr:Math.pow(terminal/INVEST,0.2)-1 };
-  if(wantIrr!==false){                       /* skipped by the band scan */
-    var flows=[-INVEST].concat(net); flows[60]+=EXIT;
-    out.irr=irr(flows);
-  }
   return out;
 }
 
@@ -398,8 +383,8 @@ var MF=(function(){
 })();
 
 /* Where the fund beats the kitchen depends on the payout mode, so scan the whole
-   income range rather than assuming the three surcharge bands. IRR is skipped
-   here, which keeps a 2500-point sweep well under a frame. */
+   income range rather than assuming the three surcharge bands. A 2500-point
+   sweep per mode stays well under a frame. */
 var SCAN_MAX=50000000, SCAN_STEP=20000;
 var bandCache={};
 function bands(mat, md){
@@ -407,7 +392,7 @@ function bands(mat, md){
   if(bandCache[key]) return bandCache[key];
   var out=[], start=null, prev=false, i, r;
   for(i=0;i<=SCAN_MAX;i+=SCAN_STEP){
-    var lose=model(i,mat,md,false).cagr < MF.cagr;
+    var lose=model(i,mat,md).cagr < MF.cagr;
     if(lose && !prev) start=i;
     if(!lose && prev) out.push({lo:start, hi:i-SCAN_STEP});
     prev=lose;
@@ -416,7 +401,7 @@ function bands(mat, md){
   out.forEach(function(b){
     var worst=Infinity, at=b.lo;
     for(i=b.lo;i<=b.hi;i+=SCAN_STEP){
-      r=model(i,mat,md,false).cagr;
+      r=model(i,mat,md).cagr;
       if(r<worst){ worst=r; at=i; }
     }
     b.worst=worst; b.worstAt=at;
@@ -488,7 +473,6 @@ function compute(){
   /* In spend mode the last row would just repeat the cash row. */
   document.getElementById('frTermRow').style.display = mode==='spend' ? 'none' : '';
   document.getElementById('frIrr').textContent=pct(fCagr);
-  document.getElementById('frRawIrr').textContent=pct(M.irr);
   document.getElementById('frGross').textContent=inr(gross);
   document.getElementById('frTax').textContent="\u2212 "+inr(totTax);
   document.getElementById('frExit').textContent="+ "+inr(EXIT);
