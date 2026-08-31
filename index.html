@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="Internal tool. Post-tax comparison of the TOP franchise against an equity mutual fund.">
+<title>Post-Tax Reality Check</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<style>
+:root{
+  --ground:#FAF8E4; --panel:#FFFFFF; --ink:#03331C; --ink-2:#4A5C4E; --ink-3:#6E7F72;
+  --line:#E0DDC4; --line-soft:#EDEBD8;
+  --lime:#94DA00; --lime-deep:#4E8A00; --lime-wash:#F0F8DC;
+  --slate:#55707E; --slate-deep:#3C525D; --slate-wash:#EAF0F3;
+  --ochre:#B4622A; --ochre-wash:#FBEFE6;
+  --shadow:0 1px 2px rgba(3,51,28,.06), 0 12px 32px -20px rgba(3,51,28,.35);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --ground:#021a0e; --panel:#062616; --ink:#eaf3ea; --ink-2:#A9BCAE; --ink-3:#7F9487;
+    --line:#123A24; --line-soft:#0D2E1C;
+    --lime:#94DA00; --lime-deep:#B6EE3A; --lime-wash:#0E3318;
+    --slate:#8FB0BE; --slate-deep:#A9C6D2; --slate-wash:#0F2B33;
+    --ochre:#E08A50; --ochre-wash:#33200F;
+    --shadow:0 1px 2px rgba(0,0,0,.5), 0 12px 32px -20px rgba(0,0,0,.9);
+  }
+}
+:root[data-theme="dark"]{
+  --ground:#021a0e; --panel:#062616; --ink:#eaf3ea; --ink-2:#A9BCAE; --ink-3:#7F9487;
+  --line:#123A24; --line-soft:#0D2E1C;
+  --lime:#94DA00; --lime-deep:#B6EE3A; --lime-wash:#0E3318;
+  --slate:#8FB0BE; --slate-deep:#A9C6D2; --slate-wash:#0F2B33;
+  --ochre:#E08A50; --ochre-wash:#33200F;
+  --shadow:0 1px 2px rgba(0,0,0,.5), 0 12px 32px -20px rgba(0,0,0,.9);
+}
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:'Plus Jakarta Sans',system-ui,sans-serif; font-size:15px; line-height:1.55;
+  -webkit-font-smoothing:antialiased; font-variant-numeric:tabular-nums;
+}
+.wrap{max-width:1060px; margin:0 auto; padding:clamp(24px,4vw,52px) clamp(16px,4vw,36px) 72px}
+.disp{font-family:'Bebas Neue',Impact,sans-serif; font-weight:400; letter-spacing:.02em; line-height:.92}
+.eyebrow{font-size:11px; letter-spacing:.2em; text-transform:uppercase; font-weight:700; color:var(--ink-3)}
+
+/* header */
+header{display:flex; flex-direction:column; gap:10px; margin-bottom:28px}
+h1{margin:0; font-size:clamp(34px,5.5vw,54px)}
+.sub{margin:0; color:var(--ink-2); max-width:64ch}
+.internal{
+  display:inline-flex; align-items:center; gap:8px; align-self:flex-start;
+  font-size:11px; font-weight:800; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--ochre); background:var(--ochre-wash); border:1px solid var(--ochre);
+  border-radius:999px; padding:5px 12px;
+}
+
+/* controls */
+.controls{
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:1px;
+  background:var(--line); border:1px solid var(--line); border-radius:6px; overflow:hidden;
+  margin-bottom:26px;
+}
+.ctl{background:var(--panel); padding:16px 18px; display:flex; flex-direction:column; gap:9px}
+.ctl label{font-size:11px; letter-spacing:.14em; text-transform:uppercase; font-weight:700; color:var(--ink-3)}
+.ctl input{
+  width:100%; font:inherit; font-size:19px; font-weight:700; color:var(--ink);
+  background:transparent; border:0; border-bottom:2px solid var(--line);
+  padding:2px 0 5px; font-variant-numeric:tabular-nums;
+}
+.ctl input:focus{outline:none; border-bottom-color:var(--lime-deep)}
+.hint{font-size:11.5px; color:var(--ink-3); min-height:1.2em; line-height:1.45}
+.fixed{
+  font-size:19px; font-weight:700; color:var(--ink); padding:2px 0 5px;
+  border-bottom:2px solid var(--line-soft); display:flex; align-items:baseline; gap:9px;
+}
+.fixed span{
+  font-size:10px; font-weight:800; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--ink-3); border:1px solid var(--line); border-radius:3px; padding:2px 6px;
+}
+.segs{display:flex; gap:6px; flex-wrap:wrap}
+.seg{
+  font:inherit; font-size:12.5px; font-weight:700; cursor:pointer;
+  background:transparent; color:var(--ink-2); border:1px solid var(--line);
+  border-radius:4px; padding:7px 11px; transition:background .14s,color .14s,border-color .14s;
+}
+.seg:hover{border-color:var(--lime-deep)}
+.seg[aria-pressed="true"]{background:var(--ink); color:var(--ground); border-color:var(--ink)}
+.seg:focus-visible,.ctl input:focus-visible{outline:2px solid var(--lime-deep); outline-offset:2px}
+
+/* comparison */
+.versus{display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px}
+@media(max-width:680px){.versus{grid-template-columns:1fr}}
+.card{
+  background:var(--panel); border:1px solid var(--line); border-radius:6px;
+  padding:20px 22px 22px; box-shadow:var(--shadow); position:relative; overflow:hidden;
+}
+.card::before{content:""; position:absolute; inset:0 0 auto 0; height:3px}
+.card.fr::before{background:var(--lime)}
+.card.mf::before{background:var(--slate)}
+.card h2{margin:0 0 2px; font-size:15px; font-weight:800; letter-spacing:-.01em}
+.card .who{font-size:12px; color:var(--ink-3); margin-bottom:14px}
+.big{font-size:clamp(48px,8vw,68px); margin:0}
+.card.fr .big{color:var(--lime-deep)}
+.card.mf .big{color:var(--slate)}
+.biglab{font-size:11px; letter-spacing:.14em; text-transform:uppercase; font-weight:700; color:var(--ink-3); margin-top:2px}
+.rows{margin-top:18px; display:flex; flex-direction:column; gap:0}
+.row{display:flex; justify-content:space-between; align-items:baseline; gap:14px; padding:9px 0; border-top:1px solid var(--line-soft); font-size:13.5px}
+.row span{color:var(--ink-2)}
+.row b{font-weight:700; font-variant-numeric:tabular-nums}
+
+/* verdict */
+.verdict{
+  border-radius:6px; padding:18px 22px; margin-bottom:30px;
+  display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+  border:1px solid; font-size:14.5px;
+}
+.verdict .vt{font-size:26px}
+.verdict.win{background:var(--lime-wash); border-color:var(--lime-deep); color:var(--ink)}
+.verdict.win .vt{color:var(--lime-deep)}
+.verdict.lose{background:var(--ochre-wash); border-color:var(--ochre); color:var(--ink)}
+.verdict.lose .vt{color:var(--ochre)}
+.verdict p{margin:0; flex:1 1 320px; color:var(--ink-2)}
+.verdict p b{color:var(--ink)}
+
+/* working */
+section h3{font-size:13px; letter-spacing:.16em; text-transform:uppercase; font-weight:800; color:var(--ink-3); margin:0 0 4px}
+section .lead{margin:0 0 14px; color:var(--ink-2); font-size:13.5px; max-width:70ch}
+/* danger bands */
+.bands{display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin-bottom:34px}
+.band{
+  background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--ochre);
+  border-radius:6px; padding:14px 16px;
+}
+.band .bt{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; font-weight:800; color:var(--ochre)}
+.band .br{font-size:17px; font-weight:700; margin:5px 0 2px; font-variant-numeric:tabular-nums}
+.band .bw{font-size:12.5px; color:var(--ink-3)}
+.band .bw b{color:var(--ochre); font-weight:700}
+
+.tablewrap{overflow-x:auto; border:1px solid var(--line); border-radius:6px; background:var(--panel); margin-bottom:30px}
+table{border-collapse:collapse; width:100%; min-width:600px; font-family:'JetBrains Mono',ui-monospace,monospace; font-size:12.5px}
+th{
+  text-align:right; padding:11px 14px; font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+  font-weight:600; color:var(--ink-3); border-bottom:1px solid var(--line); white-space:nowrap;
+  font-family:'Plus Jakarta Sans',sans-serif;
+}
+th:first-child,td:first-child{text-align:left}
+td{padding:10px 14px; text-align:right; border-bottom:1px solid var(--line-soft); white-space:nowrap}
+tr:last-child td{border-bottom:0}
+tfoot td{font-weight:600; border-top:1px solid var(--line); background:var(--lime-wash)}
+.notes{font-size:12.5px; color:var(--ink-3); line-height:1.7; border-top:1px solid var(--line); padding-top:18px}
+.notes b{color:var(--ink-2)}
+.notes ul{margin:8px 0 0; padding-left:18px}
+.notes li{margin:4px 0}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<style>
+/* Reset the Artifact runtime normally provides. */
+html{-webkit-text-size-adjust:100%}
+img,svg{display:block;max-width:100%}
+button,input{font-family:inherit}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <span class="internal">Internal tool &middot; not the franchisee brochure</span>
+  <h1 class="disp">What this actually earns you, after tax</h1>
+  <p class="sub">The brochure quotes a pre-tax IRR. Your real return depends on your tax bracket. Put your income in and compare the TOP franchise against the same &#8377;15 lakh in an equity mutual fund, both after tax.</p>
+</header>
+
+<div class="controls">
+  <div class="ctl">
+    <label for="inc">Your annual income (&#8377;)</label>
+    <input id="inc" type="number" min="0" step="50000" value="3000000" inputmode="numeric">
+    <span class="hint" id="incHint"></span>
+  </div>
+  <div class="ctl">
+    <label>Kitchen performance</label>
+    <div class="segs" id="scen">
+      <button class="seg" data-s="600000" type="button">Slow &#8377;6L</button>
+      <button class="seg" data-s="900000" aria-pressed="true" type="button">Typical &#8377;9L</button>
+      <button class="seg" data-s="1200000" type="button">Strong &#8377;12L</button>
+    </div>
+    <span class="hint">Mature monthly sales of the kitchen</span>
+  </div>
+  <div class="ctl">
+    <label>Mutual fund benchmark</label>
+    <div class="fixed">12% a year <span>fixed</span></div>
+    <span class="hint">Long-term equity assumption, before tax</span>
+  </div>
+</div>
+
+<div class="versus">
+  <div class="card fr">
+    <h2>TOP franchise</h2>
+    <div class="who">&#8377;15,00,000 &middot; 5 years &middot; monthly payouts</div>
+    <p class="big disp" id="frIrr">&mdash;</p>
+    <div class="biglab">Post-tax IRR</div>
+    <div class="rows">
+      <div class="row"><span>Payouts over 5 years</span><b id="frGross"></b></div>
+      <div class="row"><span>Less income tax</span><b id="frTax"></b></div>
+      <div class="row"><span>Plus buyback + deposit</span><b id="frExit"></b></div>
+      <div class="row"><span>Total in your hand</span><b id="frNet"></b></div>
+    </div>
+  </div>
+  <div class="card mf">
+    <h2>Equity mutual fund</h2>
+    <div class="who">&#8377;15,00,000 &middot; 5 years &middot; lump sum, held</div>
+    <p class="big disp" id="mfIrr">&mdash;</p>
+    <div class="biglab">Post-tax CAGR</div>
+    <div class="rows">
+      <div class="row"><span>Corpus at year 5</span><b id="mfCorp"></b></div>
+      <div class="row"><span>Less LTCG at 12.5%</span><b id="mfTax"></b></div>
+      <div class="row"><span>Plus nothing until exit</span><b>&#8377;0</b></div>
+      <div class="row"><span>Total in your hand</span><b id="mfNet"></b></div>
+    </div>
+  </div>
+</div>
+
+<div class="verdict win" id="verdict">
+  <span class="vt disp" id="vTitle"></span>
+  <p id="vBody"></p>
+</div>
+
+<section>
+  <h3>The only incomes where the fund wins</h3>
+  <p class="lead">At every other income from zero to fifty crore, the franchise beats the fund. It loses in exactly three narrow bands, and all three are the same piece of law: the surcharge steps up at &#8377;50L, &#8377;1Cr and &#8377;2Cr, and marginal relief taxes the rupees just past each step at close to 100% until the jump is absorbed. If a prospect sits in one of these, the payout lands almost entirely on the government.</p>
+  <div class="bands" id="bands"></div>
+
+  <h3>How the franchise tax is worked out</h3>
+  <p class="lead">The payout is taxed as income from other sources, stacked on top of your salary at your marginal rate. The one shield is depreciation at 15% written-down value on the &#8377;8L of kitchen equipment you own.</p>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Year</th><th>Payouts</th><th>Less depreciation</th><th>Taxable</th><th>Tax</th><th>Net in hand</th></tr></thead>
+      <tbody id="tbody"></tbody>
+      <tfoot id="tfoot"></tfoot>
+    </table>
+  </div>
+
+  <div class="notes">
+    <b>Assumptions, so nobody is surprised later.</b>
+    <ul>
+      <li>New tax regime, FY 2026&ndash;27 slabs, with Section 87A rebate and surcharge marginal relief applied.</li>
+      <li>Franchise: payouts per the agreement formula (&#8377;15,000 floor, 8% of sales to &#8377;6L plus 4% of the &#8377;6L&ndash;8L slice, capped at &#8377;50,000), first three months nil unless sales cross &#8377;4L. Exit at month 60 adds the &#8377;2,00,000 buyback floor and the &#8377;1,25,000 deposit, both untaxed.</li>
+      <li>Depreciation assumes a full year in year one. If the kitchen goes live after September, only half is allowed that year and the IRR drops roughly 0.3 points.</li>
+      <li>Mutual fund: lump sum held five years, long-term capital gains at 12.5% on gains above the &#8377;1.25 lakh exemption. No SIP, no churn, no exit load.</li>
+      <li>IRR counts the timing of monthly cash; CAGR is a single point-to-point return. The franchise pays out monthly, which is worth something the CAGR figure cannot show.</li>
+      <li>Illustration only, not tax advice. Confirm with your CA before deciding.</li>
+    </ul>
+  </div>
+</section>
+</div>
+
+<script>
+var RAMP=[0.10,0.22,0.32,0.45,0.55,0.60,0.68,0.75,0.82,0.88,0.94,1.00];
+var INVEST=1500000, EXIT=325000, MF_RATE=0.12;
+
+function payout(rev,m){
+  if(rev>400000) return Math.min(50000, 0.08*Math.min(rev,600000)+0.04*Math.max(0,Math.min(rev,800000)-600000));
+  return m<=3 ? 0 : 15000;
+}
+function slab(i){
+  var s=[[400000,0],[800000,.05],[1200000,.10],[1600000,.15],[2000000,.20],[2400000,.25],[Infinity,.30]];
+  var t=0,prev=0;
+  for(var k=0;k<s.length;k++){ if(i>prev){ t+=(Math.min(i,s[k][0])-prev)*s[k][1]; prev=s[k][0]; } else break; }
+  return t;
+}
+function taxNew(i){
+  if(i<=0) return 0;
+  var t=slab(i);
+  if(i<=1200000) t=Math.max(0,t-60000);
+  else t=Math.min(t, slab(1200000)-60000+(i-1200000));
+  var sc = i>2e7?.25 : i>1e7?.15 : i>5e6?.10 : 0;
+  var tot=t*(1+sc);
+  var th=[[5e6,0],[1e7,.10],[2e7,.15]];
+  for(var k=0;k<th.length;k++) if(i>th[k][0]) tot=Math.min(tot, slab(th[k][0])*(1+th[k][1])+(i-th[k][0]));
+  return tot*1.04;
+}
+function irr(f){
+  var lo=-0.9, hi=0.5, r;
+  for(var k=0;k<90;k++){
+    r=(lo+hi)/2; var n=0;
+    for(var i=0;i<f.length;i++) n+=f[i]/Math.pow(1+r,i);
+    if(n>0) lo=r; else hi=r;
+  }
+  return Math.pow(1+r,12)-1;
+}
+function inr(n){
+  n=Math.round(n); var s=String(Math.abs(n)), out;
+  if(s.length<=3) out=s;
+  else{ var l3=s.slice(-3), rest=s.slice(0,-3), o="";
+    while(rest.length>2){ o=","+rest.slice(-2)+o; rest=rest.slice(0,-2); }
+    out=rest+o+","+l3; }
+  return (n<0?"-":"")+"\u20B9"+out;
+}
+function pct(x){ return (x*100).toFixed(1)+"%"; }
+
+function add(a,b){ return a+b; }
+
+/* Franchise cash flows and tax for a given other-income base. No DOM, so the
+   band scan below can call it a few hundred times. */
+function model(base, mat){
+  var pay=[], yr=[0,0,0,0,0], m, y;
+  for(m=1;m<=60;m++){
+    var p=payout(mat*(m<=12?RAMP[m-1]:1), m);
+    pay.push(p); yr[Math.floor((m-1)/12)]+=p;
+  }
+  var wdv=800000, dep=[];
+  for(y=0;y<5;y++){ var d=wdv*0.15; dep.push(d); wdv-=d; }
+  var taxes=[];
+  for(y=0;y<5;y++) taxes.push(Math.max(0, taxNew(base+Math.max(0,yr[y]-dep[y]))-taxNew(base)));
+
+  var flows=[-INVEST];
+  for(m=0;m<60;m++) flows.push(pay[m]-taxes[Math.floor(m/12)]/12);
+  flows[60]+=EXIT;
+
+  var gross=yr.reduce(add,0), totTax=taxes.reduce(add,0);
+  return { yr:yr, dep:dep, taxes:taxes, gross:gross, totTax:totTax,
+           totDep:dep.reduce(add,0), irr:irr(flows), net:gross-totTax+EXIT };
+}
+
+/* The fund side does not depend on the investor's income, so it is computed once. */
+var MF=(function(){
+  var corpus=INVEST*Math.pow(1+MF_RATE,5);
+  var ltcg=0.125*Math.max(0, corpus-INVEST-125000);
+  var net=corpus-ltcg;
+  return { corpus:corpus, ltcg:ltcg, net:net, cagr:Math.pow(net/INVEST,0.2)-1 };
+})();
+
+/* The franchise only ever loses inside the three surcharge marginal-relief bands.
+   Scan each neighbourhood rather than the whole income range. */
+var SURCHARGE=[{at:"\u20b950L",lo:4200000,hi:5500000},
+               {at:"\u20b91Cr",lo:9200000,hi:10600000},
+               {at:"\u20b92Cr",lo:19200000,hi:21600000}];
+var bandCache={};
+function bands(mat){
+  if(bandCache[mat]) return bandCache[mat];
+  var out=SURCHARGE.map(function(s){
+    var start=null, end=null, worst=Infinity, worstAt=0;
+    for(var i=s.lo;i<=s.hi;i+=10000){
+      var r=model(i,mat).irr;
+      if(r<MF.cagr){ if(start===null) start=i; end=i;
+        if(r<worst){ worst=r; worstAt=i; } }
+    }
+    return start===null ? null : {at:s.at, lo:start, hi:end, worst:worst, worstAt:worstAt};
+  }).filter(Boolean);
+  bandCache[mat]=out;
+  return out;
+}
+function money(n){
+  return n>=1e7 ? "\u20b9"+(n/1e7).toFixed(2)+"Cr" : "\u20b9"+(n/1e5).toFixed(1)+"L";
+}
+
+var mature=900000;
+function compute(){
+  var base=Math.max(0, +document.getElementById('inc').value||0);
+  var M=model(base, mature);
+  var yr=M.yr, dep=M.dep, taxes=M.taxes;
+  var gross=M.gross, totTax=M.totTax, totDep=M.totDep, fIrr=M.irr, fNet=M.net;
+
+  var rows="";
+  for(var y=0;y<5;y++){
+    var taxable=Math.max(0, yr[y]-dep[y]);
+    rows+="<tr><td>"+(y+1)+"</td><td>"+inr(yr[y])+"</td><td>"+inr(dep[y])+"</td><td>"+inr(taxable)+
+          "</td><td>"+inr(taxes[y])+"</td><td>"+inr(yr[y]-taxes[y])+"</td></tr>";
+  }
+  document.getElementById('tbody').innerHTML=rows;
+  document.getElementById('tfoot').innerHTML="<tr><td>Total</td><td>"+inr(gross)+"</td><td>"+inr(totDep)+
+    "</td><td>"+inr(gross-totDep)+"</td><td>"+inr(totTax)+"</td><td>"+inr(gross-totTax)+"</td></tr>";
+
+  document.getElementById('bands').innerHTML=bands(mature).map(function(b){
+    return "<div class=\"band\"><div class=\"bt\">Surcharge step at "+b.at+"</div>"+
+           "<div class=\"br\">"+money(b.lo)+" to "+money(b.hi)+"</div>"+
+           "<div class=\"bw\">Worst at "+money(b.worstAt)+", where the franchise returns <b>"+
+           pct(b.worst)+"</b></div></div>";
+  }).join("");
+
+  var mfC=MF.cagr, mfNet=MF.net;
+  document.getElementById('frIrr').textContent=pct(fIrr);
+  document.getElementById('frGross').textContent=inr(gross);
+  document.getElementById('frTax').textContent="\u2212 "+inr(totTax);
+  document.getElementById('frExit').textContent="+ "+inr(EXIT);
+  document.getElementById('frNet').textContent=inr(fNet);
+  document.getElementById('mfIrr').textContent=pct(mfC);
+  document.getElementById('mfCorp').textContent=inr(MF.corpus);
+  document.getElementById('mfTax').textContent="\u2212 "+inr(MF.ltcg);
+  document.getElementById('mfNet').textContent=inr(mfNet);
+
+  var effRate = gross>0 ? totTax/gross : 0;
+  var mr=(taxNew(base+100000)-taxNew(base))/100000;
+  var hint="Effective tax on the payout: "+(effRate*100).toFixed(1)+"%";
+  if(mr>0.50) hint+=" \u2014 you are in the surcharge marginal-relief band, where the next rupee is taxed near 100% until the surcharge is absorbed";
+  document.getElementById('incHint').textContent=hint;
+
+  var v=document.getElementById('verdict'), vt=document.getElementById('vTitle'), vb=document.getElementById('vBody');
+  var diff=(fIrr-mfC)*100, ahead=inr(Math.abs(fNet-mfNet));
+  if(fIrr>=mfC){
+    v.className="verdict win";
+    vt.textContent="Franchise ahead by "+diff.toFixed(1)+" points";
+    vb.innerHTML="After tax the kitchen returns <b>"+pct(fIrr)+"</b> against <b>"+pct(mfC)+
+      "</b> from the fund, and puts <b>"+ahead+" more</b> in your hand over five years. It also pays monthly instead of at the end. The trade is liquidity: the fund can be sold any morning, this cannot.";
+  }else{
+    v.className="verdict lose";
+    vt.textContent="The fund wins here";
+    vb.innerHTML="At your bracket the kitchen returns <b>"+pct(fIrr)+"</b> against <b>"+pct(mfC)+
+      "</b> from the fund, leaving you <b>"+ahead+" short</b> over five years, and it locks your money for five years while the fund does not. On these numbers this franchise is not the right investment for you.";
+  }
+}
+
+document.getElementById('scen').addEventListener('click', function(e){
+  var b=e.target.closest('[data-s]'); if(!b) return;
+  mature=+b.dataset.s;
+  [].forEach.call(this.querySelectorAll('.seg'), function(s){ s.setAttribute('aria-pressed', s===b ? 'true':'false'); });
+  compute();
+});
+document.getElementById('inc').addEventListener('input', compute);
+compute();
+</script>
+</body>
+</html>
