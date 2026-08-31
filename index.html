@@ -59,11 +59,12 @@ h1{margin:0; font-size:clamp(34px,5.5vw,54px)}
 
 /* controls */
 .controls{
-  display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:1px;
+  display:grid; grid-template-columns:1fr 1fr; gap:1px;
   background:var(--line); border:1px solid var(--line); border-radius:6px; overflow:hidden;
   margin-bottom:26px;
 }
 .ctl{background:var(--panel); padding:16px 18px; display:flex; flex-direction:column; gap:9px}
+@media(max-width:620px){.controls{grid-template-columns:1fr}}
 .ctl label{font-size:11px; letter-spacing:.14em; text-transform:uppercase; font-weight:700; color:var(--ink-3)}
 .ctl input{
   width:100%; font:inherit; font-size:19px; font-weight:700; color:var(--ink);
@@ -144,6 +145,8 @@ section .lead{margin:0 0 14px; color:var(--ink-2); font-size:13.5px; max-width:7
 .band .br{font-size:17px; font-weight:700; margin:5px 0 2px; font-variant-numeric:tabular-nums}
 .band .bw{font-size:12.5px; color:var(--ink-3)}
 .band .bw b{color:var(--ochre); font-weight:700}
+.band.ok{border-left-color:var(--lime-deep)}
+.band.ok .bt{color:var(--lime-deep)}
 
 .tablewrap{overflow-x:auto; border:1px solid var(--line); border-radius:6px; background:var(--panel); margin-bottom:30px}
 table{border-collapse:collapse; width:100%; min-width:600px; font-family:'JetBrains Mono',ui-monospace,monospace; font-size:12.5px}
@@ -193,6 +196,15 @@ button,input{font-family:inherit}
     <span class="hint">Mature monthly sales of the kitchen</span>
   </div>
   <div class="ctl">
+    <label>What you do with the monthly payouts</label>
+    <div class="segs" id="mode">
+      <button class="seg" data-m="fund" aria-pressed="true" type="button">Back into the fund</button>
+      <button class="seg" data-m="fd" type="button">Into an FD</button>
+      <button class="seg" data-m="spend" type="button">Spend it</button>
+    </div>
+    <span class="hint" id="modeHint"></span>
+  </div>
+  <div class="ctl">
     <label>Mutual fund benchmark</label>
     <div class="fixed">12% a year <span>fixed</span></div>
     <span class="hint">Long-term equity assumption, before tax</span>
@@ -204,7 +216,7 @@ button,input{font-family:inherit}
     <h2>TOP franchise</h2>
     <div class="who">&#8377;15,00,000 &middot; 5 years &middot; monthly payouts</div>
     <p class="big disp" id="frIrr">&mdash;</p>
-    <div class="biglab">Post-tax return, payouts reinvested</div>
+    <div class="biglab" id="frLab">Post-tax return</div>
     <div class="foot">IRR on the monthly cash flows: <b id="frRawIrr"></b>. Higher, but it is not
       comparable to a fund CAGR, so it is not the number used above.</div>
     <div class="rows">
@@ -212,7 +224,7 @@ button,input{font-family:inherit}
       <div class="row"><span>Less income tax</span><b id="frTax"></b></div>
       <div class="row"><span>Plus buyback + deposit</span><b id="frExit"></b></div>
       <div class="row"><span>Cash you actually collect</span><b id="frNet"></b></div>
-      <div class="row key"><span>Worth at year 5, reinvested</span><b id="frTerm"></b></div>
+      <div class="row key" id="frTermRow"><span id="frTermLab">Worth at year 5</span><b id="frTerm"></b></div>
     </div>
   </div>
   <div class="card mf">
@@ -236,8 +248,8 @@ button,input{font-family:inherit}
 </div>
 
 <section>
-  <h3>The only incomes where the fund wins</h3>
-  <p class="lead">At every other income from zero to fifty crore, the franchise beats the fund. It loses in exactly three narrow bands, and all three are the same piece of law: the surcharge steps up at &#8377;50L, &#8377;1Cr and &#8377;2Cr, and marginal relief taxes the rupees just past each step at close to 100% until the jump is absorbed. If a prospect sits in one of these, the payout lands almost entirely on the government.</p>
+  <h3>Where the fund wins</h3>
+  <p class="lead" id="bandLead"></p>
   <div class="bands" id="bands"></div>
 
   <h3>How the franchise tax is worked out</h3>
@@ -269,6 +281,41 @@ button,input{font-family:inherit}
 var RAMP=[0.10,0.22,0.32,0.45,0.55,0.60,0.68,0.75,0.82,0.88,0.94,1.00];
 var INVEST=1500000, EXIT=325000, MF_RATE=0.12;
 var R_M=Math.pow(1+MF_RATE,1/12)-1;   /* monthly rate for reinvesting the payouts */
+var FD_RATE=0.07;
+
+/* What the franchisee does with each month's payout decides the comparison more
+   than anything else on this page, so it is a control, not an assumption. */
+var MODES={
+  fund:{ lab:"Post-tax return, payouts reinvested",
+         row:"Worth at year 5, reinvested",
+         hint:"Payouts go straight back into the same fund at 12%. Gains on units held under twelve months are taxed at 20%, the rest at 12.5%." },
+  fd:  { lab:"Post-tax return, payouts into an FD",
+         row:"Worth at year 5, in the FD",
+         hint:"Payouts go into a 7% fixed deposit. FD interest is taxed at your slab every year, not at 12.5%, which is what pulls this down." },
+  spend:{ lab:"Post-tax return, payouts spent",
+         row:"Worth at year 5",
+         hint:"Payouts are spent as they arrive. You still get the money, it just stops compounding, so compare the cash rather than the wealth." }
+};
+var mode='fund';
+
+/* Grow the stream of monthly post-tax payouts to month 60 under the chosen mode. */
+function grow(net, base, md){
+  var m, t=0;
+  if(md==='spend') return net.reduce(add,0);
+  if(md==='fd'){
+    var mr=(taxNew(base+100000)-taxNew(base))/100000;      /* their slab on interest */
+    var rf=Math.pow(1+FD_RATE*(1-mr),1/12)-1;
+    for(m=0;m<60;m++) t+=net[m]*Math.pow(1+rf,60-(m+1));
+    return t;
+  }
+  var lt=0, st=0;
+  for(m=0;m<60;m++){
+    var held=60-(m+1), grown=net[m]*Math.pow(1+R_M,held);
+    t+=grown;
+    if(held>=12) lt+=grown-net[m]; else st+=grown-net[m];
+  }
+  return t-(0.125*Math.max(0,lt-125000)+0.20*st);
+}
 
 function payout(rev,m){
   if(rev>400000) return Math.min(50000, 0.08*Math.min(rev,600000)+0.04*Math.max(0,Math.min(rev,800000)-600000));
@@ -314,7 +361,8 @@ function add(a,b){ return a+b; }
 
 /* Franchise cash flows and tax for a given other-income base. No DOM, so the
    band scan below can call it a few hundred times. */
-function model(base, mat){
+function model(base, mat, md, wantIrr){
+  md = md || mode;
   var pay=[], yr=[0,0,0,0,0], m, y;
   for(m=1;m<=60;m++){
     var p=payout(mat*(m<=12?RAMP[m-1]:1), m);
@@ -328,27 +376,17 @@ function model(base, mat){
   var net=[];
   for(m=0;m<60;m++) net.push(pay[m]-taxes[Math.floor(m/12)]/12);
 
-  var flows=[-INVEST].concat(net);
-  flows[60]+=EXIT;
-
-  /* Put each month's payout into the same fund, so both sides are measured the
-     same way. Units bought inside the last 12 months are short-term (20%);
-     everything else is long-term (12.5% above the 1.25L exemption). */
-  var fv=0, ltG=0, stG=0;
-  for(m=0;m<60;m++){
-    var held=60-(m+1);
-    var grown=net[m]*Math.pow(1+R_M,held), g=grown-net[m];
-    fv+=grown;
-    if(held>=12) ltG+=g; else stG+=g;
-  }
-  var taxRe=0.125*Math.max(0,ltG-125000)+0.20*stG;
-  var terminal=fv-taxRe+EXIT;
-
+  var terminal=grow(net, base, md)+EXIT;
   var gross=yr.reduce(add,0), totTax=taxes.reduce(add,0);
-  return { yr:yr, dep:dep, taxes:taxes, gross:gross, totTax:totTax,
-           totDep:dep.reduce(add,0), irr:irr(flows),
-           cash:gross-totTax+EXIT, terminal:terminal,
-           cagr:Math.pow(terminal/INVEST,0.2)-1 };
+  var out={ yr:yr, dep:dep, taxes:taxes, gross:gross, totTax:totTax,
+            totDep:dep.reduce(add,0),
+            cash:gross-totTax+EXIT, terminal:terminal,
+            cagr:Math.pow(terminal/INVEST,0.2)-1 };
+  if(wantIrr!==false){                       /* skipped by the band scan */
+    var flows=[-INVEST].concat(net); flows[60]+=EXIT;
+    out.irr=irr(flows);
+  }
+  return out;
 }
 
 /* The fund side does not depend on the investor's income, so it is computed once. */
@@ -359,28 +397,51 @@ var MF=(function(){
   return { corpus:corpus, ltcg:ltcg, net:net, cagr:Math.pow(net/INVEST,0.2)-1 };
 })();
 
-/* The franchise only ever loses inside the three surcharge marginal-relief bands.
-   Scan each neighbourhood rather than the whole income range. */
-var SURCHARGE=[{at:"\u20b950L",lo:4200000,hi:5500000},
-               {at:"\u20b91Cr",lo:9200000,hi:10600000},
-               {at:"\u20b92Cr",lo:19200000,hi:21600000}];
+/* Where the fund beats the kitchen depends on the payout mode, so scan the whole
+   income range rather than assuming the three surcharge bands. IRR is skipped
+   here, which keeps a 2500-point sweep well under a frame. */
+var SCAN_MAX=50000000, SCAN_STEP=20000;
 var bandCache={};
-function bands(mat){
-  if(bandCache[mat]) return bandCache[mat];
-  var out=SURCHARGE.map(function(s){
-    var start=null, end=null, worst=Infinity, worstAt=0;
-    for(var i=s.lo;i<=s.hi;i+=10000){
-      var r=model(i,mat).cagr;
-      if(r<MF.cagr){ if(start===null) start=i; end=i;
-        if(r<worst){ worst=r; worstAt=i; } }
+function bands(mat, md){
+  var key=mat+"|"+md;
+  if(bandCache[key]) return bandCache[key];
+  var out=[], start=null, prev=false, i, r;
+  for(i=0;i<=SCAN_MAX;i+=SCAN_STEP){
+    var lose=model(i,mat,md,false).cagr < MF.cagr;
+    if(lose && !prev) start=i;
+    if(!lose && prev) out.push({lo:start, hi:i-SCAN_STEP});
+    prev=lose;
+  }
+  if(prev) out.push({lo:start, hi:SCAN_MAX, open:true});
+  out.forEach(function(b){
+    var worst=Infinity, at=b.lo;
+    for(i=b.lo;i<=b.hi;i+=SCAN_STEP){
+      r=model(i,mat,md,false).cagr;
+      if(r<worst){ worst=r; at=i; }
     }
-    return start===null ? null : {at:s.at, lo:start, hi:end, worst:worst, worstAt:worstAt};
-  }).filter(Boolean);
-  bandCache[mat]=out;
+    b.worst=worst; b.worstAt=at;
+  });
+  bandCache[key]=out;
   return out;
 }
 function money(n){
-  return n>=1e7 ? "\u20b9"+(n/1e7).toFixed(2)+"Cr" : "\u20b9"+(n/1e5).toFixed(1)+"L";
+  return n>=1e7 ? "\u20B9"+(n/1e7).toFixed(2)+"Cr" : "\u20B9"+(n/1e5).toFixed(1)+"L";
+}
+/* Name a band by the piece of tax law that causes it. */
+function bandLabel(b){
+  if(b.open) return "Everyone from here up";
+  var steps=[[1200000,"Rebate cliff at \u20B912L"],
+             [5000000,"Surcharge step at \u20B950L"],
+             [10000000,"Surcharge step at \u20B91Cr"],
+             [20000000,"Surcharge step at \u20B92Cr"]];
+  for(var k=0;k<steps.length;k++)
+    if(b.lo<=steps[k][0] && b.hi>=steps[k][0]) return steps[k][1];
+  return "Income band";
+}
+function bandRange(b){
+  if(b.open) return money(b.lo)+" and above";
+  if(money(b.lo)===money(b.hi)) return "around "+money(b.lo);
+  return money(b.lo)+" to "+money(b.hi);
 }
 
 var mature=900000;
@@ -401,14 +462,31 @@ function compute(){
   document.getElementById('tfoot').innerHTML="<tr><td>Total</td><td>"+inr(gross)+"</td><td>"+inr(totDep)+
     "</td><td>"+inr(gross-totDep)+"</td><td>"+inr(totTax)+"</td><td>"+inr(gross-totTax)+"</td></tr>";
 
-  document.getElementById('bands').innerHTML=bands(mature).map(function(b){
-    return "<div class=\"band\"><div class=\"bt\">Surcharge step at "+b.at+"</div>"+
-           "<div class=\"br\">"+money(b.lo)+" to "+money(b.hi)+"</div>"+
+  var bs=bands(mature, mode);
+  document.getElementById('bands').innerHTML=bs.map(function(b){
+    return "<div class=\"band\"><div class=\"bt\">"+bandLabel(b)+"</div>"+
+           "<div class=\"br\">"+bandRange(b)+"</div>"+
            "<div class=\"bw\">Worst at "+money(b.worstAt)+", where the franchise returns <b>"+
            pct(b.worst)+"</b></div></div>";
-  }).join("");
+  }).join("") || "<div class=\"band ok\"><div class=\"bt\">No losing band</div>"+
+      "<div class=\"br\">Nowhere from \u20B90 to \u20B95Cr</div>"+
+      "<div class=\"bw\">On these settings the kitchen beats the fund at every income.</div></div>";
+
+  var openBand=bs.filter(function(b){return b.open;})[0];
+  document.getElementById('bandLead').innerHTML = mode==='fund'
+    ? "Put the payouts back into the same fund and the kitchen wins nearly everywhere. It loses in "+bs.length+
+      " narrow bands, and they are all the same piece of law: tax steps up at \u20B912L, \u20B950L, \u20B91Cr and \u20B92Cr, and marginal relief taxes the rupees just past each step at close to 100% until the jump is absorbed. A prospect sitting in one of these hands almost the whole payout to the government."
+    : openBand
+      ? "This is the part worth being honest about. Once the payouts stop compounding at market rates, the fund wins for <b>everyone earning above "+money(openBand.lo)+
+        "</b>. The kitchen's advantage was never the payout on its own, it was getting that money years earlier and putting it back to work."
+      : "On this setting the kitchen still wins at almost every income, losing only in the narrow bands below.";
 
   var mfC=MF.cagr, mfNet=MF.net;
+  document.getElementById('frLab').textContent=MODES[mode].lab;
+  document.getElementById('frTermLab').textContent=MODES[mode].row;
+  document.getElementById('modeHint').textContent=MODES[mode].hint;
+  /* In spend mode the last row would just repeat the cash row. */
+  document.getElementById('frTermRow').style.display = mode==='spend' ? 'none' : '';
   document.getElementById('frIrr').textContent=pct(fCagr);
   document.getElementById('frRawIrr').textContent=pct(M.irr);
   document.getElementById('frGross').textContent=inr(gross);
@@ -434,23 +512,27 @@ function compute(){
   /* The kitchen can end ahead on wealth while collecting less raw cash, because
      its money arrives monthly and can be put back to work. Say so plainly
      rather than letting the headline imply more cash than the fund. */
-  var cashNote = gapCash<0
-    ? " Note the raw cash is lower: you collect <b>"+inr(fCash)+"</b> from the kitchen against <b>"+
-      inr(mfNet)+"</b> from the fund. It only comes out ahead because the money arrives monthly and goes back to work, so this depends on you actually reinvesting it rather than spending it."
-    : " You also collect <b>"+inr(fCash)+"</b> in raw cash against the fund's <b>"+inr(mfNet)+"</b>, so it is ahead either way.";
+  var lead = mode==='fund' ? "Put the payouts back into the same fund and the"
+           : mode==='fd'   ? "Put the payouts into a 7% FD and the"
+                           : "Spend the payouts as they arrive and the";
+  var cashNote = mode==='spend'
+    ? " You did collect <b>"+inr(fCash-EXIT)+"</b> of spendable income along the way, which the fund never gave you, so this is not a like-for-like loss if you needed that cash to live on."
+    : (gapCash<0
+        ? " Note the raw cash is lower: you collect <b>"+inr(fCash)+"</b> from the kitchen against <b>"+
+          inr(mfNet)+"</b> from the fund. It only comes out ahead because the money arrives monthly and goes back to work."
+        : " You also collect <b>"+inr(fCash)+"</b> in raw cash against the fund's <b>"+inr(mfNet)+"</b>, so it is ahead either way.");
 
   if(fCagr>=mfC){
     v.className="verdict win";
     vt.textContent="Franchise ahead by "+diff.toFixed(1)+" points";
-    vb.innerHTML="Reinvest the payouts at the same 12% and the kitchen is worth <b>"+inr(fTerm)+
-      "</b> at year five against <b>"+inr(mfNet)+"</b> from the fund, <b>"+inr(Math.abs(gapTerm))+
-      " more</b>."+cashNote+" The trade is liquidity: the fund can be sold any morning, this cannot.";
+    vb.innerHTML=lead+" kitchen is worth <b>"+inr(fTerm)+"</b> at year five against <b>"+inr(mfNet)+
+      "</b> from the fund, <b>"+inr(Math.abs(gapTerm))+" more</b>."+cashNote+
+      " The trade is liquidity: the fund can be sold any morning, this cannot.";
   }else{
     v.className="verdict lose";
     vt.textContent="The fund wins here";
-    vb.innerHTML="Even with the payouts reinvested at the same 12%, the kitchen is worth <b>"+inr(fTerm)+
-      "</b> at year five against <b>"+inr(mfNet)+"</b> from the fund, <b>"+inr(Math.abs(gapTerm))+
-      " short</b>, and it locks your money for five years while the fund does not. On these numbers this franchise is not the right investment for you.";
+    vb.innerHTML=lead+" kitchen is worth <b>"+inr(fTerm)+"</b> at year five against <b>"+inr(mfNet)+
+      "</b> from the fund, <b>"+inr(Math.abs(gapTerm))+" short</b>, and it locks your money for five years while the fund does not."+cashNote;
   }
 }
 
@@ -458,6 +540,12 @@ document.getElementById('scen').addEventListener('click', function(e){
   var b=e.target.closest('[data-s]'); if(!b) return;
   mature=+b.dataset.s;
   [].forEach.call(this.querySelectorAll('.seg'), function(s){ s.setAttribute('aria-pressed', s===b ? 'true':'false'); });
+  compute();
+});
+document.getElementById('mode').addEventListener('click', function(e){
+  var b=e.target.closest('[data-m]'); if(!b) return;
+  mode=b.dataset.m;
+  [].forEach.call(this.querySelectorAll('.seg'), function(x){ x.setAttribute('aria-pressed', x===b?'true':'false'); });
   compute();
 });
 document.getElementById('inc').addEventListener('input', compute);
